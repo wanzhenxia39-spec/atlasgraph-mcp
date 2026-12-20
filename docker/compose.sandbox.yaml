@@ -1,0 +1,59 @@
+# Only the fixed TCP relays are dual-homed. The MCP service has no public route.
+name: atlas-sandbox
+x-common: &common
+  user: "65532:65532"
+  init: true
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  pids_limit: 64
+  cpus: 0.25
+  mem_limit: 64m
+
+x-relay: &relay
+  <<: *common
+  image: alpine/socat:1.8.0.3
+  networks: [private, uplink]
+
+services:
+  mcp:
+    <<: *common
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.sandbox
+    image: atlasgraph-mcp:sandbox
+    networks: [private]
+    cpus: ${MCP_CPUS:-2}
+    mem_limit: ${MCP_MEMORY:-3g}
+    memswap_limit: ${MCP_MEMORY:-3g}
+    pids_limit: ${MCP_PIDS:-256}
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=256m,mode=1777
+      - /app/logs:rw,nosuid,nodev,noexec,size=32m,uid=65532,gid=65532
+      - /app/upload:rw,nosuid,nodev,noexec,size=16m,uid=65532,gid=65532
+    volumes:
+      - type: bind
+        source: ${MCP_CONFIG:-../config/config.yaml}
+        target: /app/config.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on: [graph, model]
+  ingress:
+    <<: *relay
+    command: ["TCP-LISTEN:21032,reuseaddr,fork", "TCP:mcp:21032"]
+    ports: ["127.0.0.1:${MCP_PORT:-21032}:21032"]
+    depends_on: [mcp]
+  graph:
+    <<: *relay
+    command: ["TCP-LISTEN:22111,reuseaddr,fork", "TCP:${GRAPH_HOST:-host.docker.internal}:${GRAPH_PORT:-22111}"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  model:
+    <<: *relay
+    command: ["TCP-LISTEN:8000,reuseaddr,fork", "TCP:${MODEL_HOST:-host.docker.internal}:${MODEL_PORT:-8000}"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+
+networks:
+  private:
+    internal: true
+  uplink: {}

@@ -1,5 +1,6 @@
 from pathlib import Path
 from typing import Optional, Dict
+from rag.harness.settings import HarnessSettings
 from rag.utils.log import rag_logger as log
 from rag.utils.log import transform_log_level
 import yaml
@@ -47,6 +48,7 @@ class RAGConfig:
         self.chat_key: Optional[str] = None
         # mcp
         self.mcp_port: int = 8000
+        self.harness = HarnessSettings()
 
     @cached_property
     def embedding_dimension(self) -> int:
@@ -68,6 +70,7 @@ class RAGConfig:
         self.rag_server_path = rag_server_path
         with rag_server_path.open(mode="r") as rag_server_file:
             configs = yaml.safe_load(rag_server_file)
+            self.harness = HarnessSettings.model_validate(configs.get("Harness", {}))
             rag_server = configs["RAGServer"]
             if "server_id" in rag_server:
                 self.server_id = int(rag_server["server_id"])

@@ -14,9 +14,11 @@ class FixCypherPrompt(BasePrompt):
                     "[Error: ParseFailed(4250)] UnrecognizedToken {{ token: (53, Star, 54), expected: ["\"%\"", "\"(\"", "\")\"", "\"+\"", "\"-\"", "\"ALL\"", "\"ANY\"", "\"APOC\"", "\"CASE\"", "\"DISTINCT\"", "\"FALSE\"", "\"NONE\"", "\"NOT\"", "\"NULL\"", "\"SINGLE\"", "\"TRUE\"", "\"[\"", "\"{{\"", "DoubleLiteral", "Identifier", "IntegerLiteral", "Parameter", "StringLiteral"] }}",
                 ]
                 "question": "教授哪个科目的老师最多？",
-                "output": "MATCH (t:teacher) RETURN t.subject AS subject, COUNT(*) AS count ORDER BY count DESC LIMIT 1"
+                "output": "MATCH (t:teacher) RETURN t.subject AS subject, COUNT(t) AS count ORDER BY count DESC LIMIT 1"
             }},
         ],
+        "schema": {schema},
+        "constraint": "仅允许只读 MATCH ... RETURN，显式标注节点和边类型，使用 Schema 指定的方向。",
         "cypher": {cypher},
         "errors": {errors},
         "question": {question},
@@ -25,10 +27,11 @@ class FixCypherPrompt(BasePrompt):
 
     @property
     def template_variables(self) -> List[str]:
-        return ["cypher", "errors", "question"]
+        return ["cypher", "errors", "question", "schema"]
 
     def build_prompt(self, **kwargs: Any) -> str:
         variables: Dict[str, Any] = {}
+        variables["schema"] = str(kwargs.get("schema", {}))
         if "cypher" in kwargs:
             if isinstance(kwargs["cypher"], str):
                 variables["cypher"] = str(kwargs["cypher"])

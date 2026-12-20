@@ -9,6 +9,7 @@ class Text2CypherPrompt(BasePrompt):
     {{
         "instruction":"你是一个Open Cypher的专家，你需用根据用户提供的问题和已有的schema中生成对应的一条cypher语句。请你保证你生成的cypher语句中使用的点边标签和属性字段是用户提供的schema中存在，注意label的大小写。你不需要输出任何解释信息，直接输出cypher即可。结果请直接以字符串的方式返回。你可以参考examples里面的示例",
         "tips": [
+            "只生成单条 MATCH ... RETURN 只读查询。每个节点和关系都要显式标注类型，按照 schema 的方向连接。使用固定跳数、简单条件和投影，禁止过程、子查询、写操作和 Markdown。",
             '不要使用COUNT(*)的语法，不要使用COUNT(*)的语法，不要使用COUNT(*)的语法，而是使用COUNT(变量名)的语法',
             '如果涉及时间的字符串类型和date或者datetime类型变量比较,字符串类型需要使用date或者datetime函数进行转换。比如"2023-01-01" -> date("2023-01-01"),"2023-01-01 00:00:00" -> datetime("2023-01-01 00:00:00")，注意datetime("2023-01-01")是不合法的,必须写成datetime("2023-01-01 00:00:00")',
             '如果cypher的一个变量本身类型就是date或者datetime你就不需要重复调用date或者dattime进行转换',

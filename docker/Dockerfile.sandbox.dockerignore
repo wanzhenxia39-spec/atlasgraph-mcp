@@ -1,0 +1,5 @@
+**
+!docker/tmpfiles_root/requirements_mcp.txt
+!docker/tmpfiles_root/atlasgraph-*.whl
+!src/rag/**/*.py
+src/rag/test

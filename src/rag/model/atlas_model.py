@@ -91,21 +91,56 @@ class AtlasLLM(CustomLLM):
             model_name=self.model,
         )
 
-    def _chat(self, messages: List) -> Any:
+    @classmethod
+    def from_config(cls, *, chat: bool) -> "AtlasLLM":
+        if chat:
+            return cls(config.chat_model, config.chat_base, config.chat_key, config.chat_url)
+        return cls(config.llm_model, config.llm_base, config.llm_key, config.llm_url)
+
+    def _chat_request(self, messages: List) -> Dict[str, Any]:
         data = {
             "model": self.model,
             "messages": messages,
             "stream": False,
         }
         data.update(config.llm_config)
-        response = requests.post(
-            self.api_url,
-            json=data,
-            headers={
+        return {
+            "json": data,
+            "headers": {
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.api_key}",
             },
+        }
+
+    async def acomplete_once(self, prompt: str, timeout: float) -> CompletionResponse:
+        """The MCP runtime owns the deadline and retry budget for each model call."""
+        import asyncio
+        import httpx
+
+        from rag.harness.network import authorize
+
+        authorize(config.harness.sandbox, self.api_url)
+        request = self._chat_request([{"role": "user", "content": prompt}])
+        if not self.api_key:
+            request["headers"].pop("Authorization")
+        async with asyncio.timeout(timeout), httpx.AsyncClient(timeout=timeout, trust_env=False, follow_redirects=False) as client:
+            response = await client.post(self.api_url, **request)
+            response.raise_for_status()
+            body = response.json()
+        usage = body.get("usage") or {}
+        prompt_tokens = usage.get("prompt_tokens", 0)
+        output_tokens = usage.get("completion_tokens", 0)
+        return CompletionResponse(
+            text=body["choices"][0]["message"]["content"],
+            additional_kwargs={
+                "token_counts": usage.get("total_tokens", prompt_tokens + output_tokens),
+                "prompt_tokens": prompt_tokens,
+                "completion_tokens": output_tokens,
+            },
         )
+
+    def _chat(self, messages: List) -> Any:
+        response = requests.post(self.api_url, **self._chat_request(messages))
         try:
             return response.json()
         except:

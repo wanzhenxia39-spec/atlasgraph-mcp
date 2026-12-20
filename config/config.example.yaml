@@ -14,6 +14,33 @@ RAGServer:
   log_level: info
   output_dir: ./
   mcp_port: 21032
+Harness:
+  allowed_databases: [project]
+  # null 使用图库实际标签，[] 禁止全部，列表仅允许指定标签。
+  allowed_vertices: null
+  allowed_edges: null
+  max_depth: 5
+  max_rows: 100
+  max_steps: 8
+  route_attempts: 2
+  tool_retries: 1
+  max_replans: 1
+  db_timeout_s: 15
+  llm_timeout_s: 45
+  tool_timeout_s: 90
+  sandbox:
+    max_workers: 4         # 每个 MCP Server 进程的工具并发上限
+    cpu_seconds: 60        # 每个独立进程累计 CPU 秒
+    memory_mb: 1536        # Linux 虚拟内存上限，macOS 监测 RSS
+    max_payload_mb: 16     # 单次进程通信及快照大小上限
+    run_timeout_s: 300     # 单次 Host 问答总时限
+    cancel_grace_s: 3      # 取消 RPC 和远端查询的清理窗口
+    # 仅填实际使用的 host:port。空列表禁止出站，null 只限制到各角色的配置目标。
+    allowed_endpoints: ["127.0.0.1:22111", "127.0.0.1:8000", "127.0.0.1:21032"]
+    tagged_query_cancel: true  # AtlasGraph 支持块注释与 ListQueries/KillQuery 时启用
+    checkpoint_ttl_s: 0    # 含问题和查询结果，按需设为 3600 启用断点恢复
+  trace_content: false
+  langfuse: false
 LLMConfig:
   max_tokens: 4096
 LLM:

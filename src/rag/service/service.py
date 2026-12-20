@@ -47,8 +47,7 @@ from rag.splitter import count_tokens
 import logging
 import uvicorn
 import os
-from starlette.requests import Request
-from rag.mcp.server import mcp, sse_transport
+from rag.mcp.server import starlette_app
 
 
 app = FastAPI(debug=True)
@@ -564,15 +563,8 @@ def check_status(transmission_id: str) -> JSONResponse:
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
         )
 
-async def sse_handler(request: Request) -> None:
-    async with sse_transport.connect_sse(request.scope, request._receive, request._send) as streams:
-        await mcp._mcp_server.run(streams[0], streams[1], mcp._mcp_server.create_initialization_options())
-
-@app.get("/sse")
-async def sse_endpoint(request : Request) -> None:
-    return await sse_handler(request)
-
-app.mount("/messages", app=sse_transport.handle_post_message)
+# Keep FastAPI's existing routes first. The SDK owns both SSE and POST endpoints.
+app.mount("/", starlette_app)
 
 if __name__ == "__main__":
     import logging
